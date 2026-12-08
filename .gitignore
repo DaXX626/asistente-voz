@@ -1,0 +1,15 @@
+# Secretos
+.env
+
+# Entorno virtual
+venv/
+
+# Caché de Python
+__pycache__/
+*.pyc
+
+# Archivos generados por el asistente
+respuesta.mp3
+
+# Modelos y archivos locales
+*.log
