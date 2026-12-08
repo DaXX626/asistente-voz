@@ -1,30 +1,35 @@
 # Asistente de voz para Windows
 
-Asistente manos libres que escucha la palabra clave **"asistente"**, entiende órdenes en español usando Gemini y las ejecuta: controla aplicaciones, navega en Brave, reproduce videos de YouTube y maneja bases de datos PostgreSQL con lenguaje natural.
+Asistente manos libres que escucha la palabra clave **"asistente"**, entiende órdenes en español con Gemini y las ejecuta: controla aplicaciones, navega en Brave, reproduce videos de YouTube y maneja bases de datos PostgreSQL con lenguaje natural.
 
 ## Características
 
-- Escucha continua con detección de silencio: después de decir "asistente", el sistema procesa tu frase completa y sigue atento unos segundos para una orden de seguimiento.
-- Transcripción local con Whisper (no envía tu audio a la nube).
+- Escucha continua con detección de silencio: tras decir "asistente", procesa tu frase completa y sigue atento unos segundos para órdenes de seguimiento.
+- Transcripción local con Whisper, sin enviar el audio a la nube.
 - Respuestas habladas con voz neuronal (edge-tts).
 - Ventana flotante minimalista con la última orden, la respuesta, la base de datos activa y un botón **Corregir**.
-- PostgreSQL en lenguaje natural: cambiar de base, crear bases de datos, crear tablas con tipos de datos inferidos y consultar tablas.
-- Control de Brave: listar videos de la pestaña de YouTube y reproducir uno por su posición ("reproduce el 5to video").
+- PostgreSQL en lenguaje natural: cambiar de base, crear bases, crear tablas con tipos de datos inferidos y consultar tablas.
+- Control de Brave: listar videos de YouTube y reproducir uno por su posición ("reproduce el quinto video").
 - Control de Windows: abrir, cerrar o enfocar aplicaciones, escribir texto y ejecutar atajos de teclado.
 
 ## Requisitos
 
 - Windows 10 u 11.
 - Python 3.12 (recomendado 3.12.10).
-- PostgreSQL con un usuario y contraseña accesibles desde `localhost`.
-- Brave instalado (para las funciones de YouTube).
+- PostgreSQL accesible desde `localhost`.
+- Brave instalado, para las funciones de YouTube.
 - Micrófono y altavoces predeterminados configurados en Windows.
-- Una clave de API de Gemini: https://aistudio.google.com/apikey
+- Clave de API de Gemini: https://aistudio.google.com/apikey
 - Opcional: GPU NVIDIA con CUDA para transcripción más rápida.
 
 ## Instalación
 
-1. Clona o copia la carpeta del proyecto y abre una terminal en ella.
+1. Clona el repositorio y abre una terminal en la carpeta:
+
+   ```
+   git clone https://github.com/DaXX626/asistente-voz.git
+   cd asistente-voz
+   ```
 
 2. Crea y activa el entorno virtual:
 
@@ -48,29 +53,17 @@ Asistente manos libres que escucha la palabra clave **"asistente"**, entiende ó
    python -m playwright install chromium
    ```
 
-   `webrtcvad-wheels` evita tener que instalar Microsoft C++ Build Tools.
+   `webrtcvad-wheels` evita instalar Microsoft C++ Build Tools.
 
-4. Crea un archivo `.env` en la raíz del proyecto:
+4. Crea tu archivo de configuración a partir de la plantilla:
 
    ```
-   GEMINI_API_KEY=tu_clave_de_gemini
-   PG_HOST=localhost
-   PG_PORT=5432
-   PG_USER=postgres
-   PG_PASSWORD=tu_contraseña
-   PG_DB_INICIAL=postgres
-   BRAVE_DEBUG_PORT=9222
-   PALABRA_ACTIVACION=asistente
-   SILENCIO_FIN_SEG=1.0
-   VENTANA_CONVERSACION_SEG=8
-   WHISPER_MODELO=small
-   WHISPER_DEVICE=cpu
-   HF_TOKEN=opcional
+   copy .env.example .env
    ```
 
-   No subas el `.env` a ningún repositorio. Incluye `.env` y `venv/` en un `.gitignore`.
+   Abre `.env` y completa `GEMINI_API_KEY` y `PG_PASSWORD`. El resto puede quedar con sus valores por defecto.
 
-5. La primera ejecución descarga el modelo de Whisper (unos 500 MB). Necesitas conexión a internet para esa descarga.
+5. La primera ejecución descarga el modelo de Whisper (unos 500 MB), así que necesitas internet en ese momento.
 
 ## Configuración de Brave
 
@@ -82,11 +75,11 @@ Para que el asistente lea la lista de YouTube, Brave debe abrirse con depuració
 
 Ciérralo por completo (también desde la bandeja del sistema) antes de abrirlo con ese acceso directo.
 
-Para comprobarlo, abre en el navegador `http://localhost:9222/json/version`. Si ves datos en formato JSON, está listo.
+Para comprobarlo, abre `http://localhost:9222/json/version` en el navegador. Si ves datos en formato JSON, está listo.
 
 ## Uso
 
-Activa el entorno virtual y ejecuta desde la carpeta del proyecto:
+Con el entorno virtual activo, ejecuta desde la carpeta del proyecto:
 
 ```
 python main.py
@@ -102,16 +95,15 @@ Ejemplos de órdenes (siempre empiezan con la palabra clave):
 - "asistente, busca en YouTube música relajante"
 - "asistente, reproduce el quinto video" (con YouTube abierto en Brave)
 - "asistente, baja la página"
-- "asistente, sube el volumen" (mediante atajo de teclado)
 
-Para decir "salir" o "apagar asistente" cierra el sistema.
+Para cerrar el sistema, di "salir" o "apagar asistente".
 
 Si el asistente entendió mal, pulsa **Corregir** en la ventana, edita la orden y pulsa Enter.
 
 ## Estructura del proyecto
 
 ```
-Proyecto/
+asistente-voz/
 ├── main.py              # arranque: une voz, cerebro, herramientas e interfaz
 ├── config.py            # lectura del .env
 ├── oido.py              # micrófono, detección de silencio y transcripción
@@ -120,6 +112,7 @@ Proyecto/
 ├── contexto.py          # ventana activa de Windows
 ├── gestor_postgres.py   # conexión y consultas básicas a PostgreSQL
 ├── interfaz.py          # ventana flotante
+├── .env.example         # plantilla de configuración
 └── herramientas/
     ├── postgres.py      # crear bases y tablas, cambiar de base
     ├── pc.py            # aplicaciones, texto y atajos de teclado
@@ -130,24 +123,26 @@ Proyecto/
 
 **`ModuleNotFoundError`**: ejecuta el programa desde la carpeta del proyecto y con el entorno virtual activado.
 
-**`No module named 'playwright'`**: el entorno virtual no está activado, o la instalación no terminó. Vuelve a ejecutar la línea de `pip install`.
+**`No module named 'playwright'`**: el entorno virtual no está activo, o la instalación no terminó. Vuelve a ejecutar `pip install`.
 
-**`No encuentro una pestaña de YouTube abierta en Brave`**: Brave se abrió sin el puerto de depuración. Ciérralo completamente y ábrelo con el acceso directo configurado.
+**`No encuentro una pestaña de YouTube abierta en Brave`**: Brave se abrió sin el puerto de depuración. Ciérralo completamente y usa el acceso directo configurado.
 
-**El asistente no oye nada**: revisa que el micrófono predeterminado de Windows sea el correcto. Lista los dispositivos con:
+**El asistente no oye nada**: revisa el micrófono predeterminado de Windows. Lista los dispositivos con:
 
 ```
 python -c "import sounddevice as sd; print(sd.query_devices())"
 ```
 
-**Transcribe mal**: prueba `WHISPER_MODELO=medium` en el `.env`. Es más lento pero más preciso.
+**Transcribe mal**: prueba `WHISPER_MODELO=medium` en `.env`. Es más lento pero más preciso.
 
-**Error de Gemini por cuota o saldo**: revisa la clave de API y el límite de uso en Google AI Studio.
-
-**Advertencia de Hugging Face**: es solo informativa. Agrega `HF_TOKEN` al `.env` para descargas más rápidas.
+**Error de Gemini por cuota o saldo**: revisa la clave y el límite de uso en Google AI Studio.
 
 ## Seguridad
 
 - Las órdenes de borrado de datos deben confirmarse explícitamente.
-- El asistente puede escribir texto y pulsar teclas en cualquier ventana activa. Úsalo con cuidado cuando tengas abiertas aplicaciones sensibles.
-- La contraseña de PostgreSQL vive en el `.env`, nunca en el código.
+- El asistente puede escribir texto y pulsar teclas en la ventana activa. Ten cuidado si tienes abiertas aplicaciones sensibles.
+- Nunca subas tu `.env` a un repositorio.
+
+## Licencia
+
+Proyecto académico de uso personal. Añade aquí la licencia que prefieras (por ejemplo MIT) si quieres permitir su reutilización.
