@@ -145,4 +145,4 @@ python -c "import sounddevice as sd; print(sd.query_devices())"
 
 ## Licencia
 
-Proyecto académico de uso personal. Añade aquí la licencia que prefieras (por ejemplo MIT) si quieres permitir su reutilización.
+Proyecto académico de uso personal.
