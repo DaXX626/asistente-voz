@@ -7,6 +7,7 @@ class Interfaz:
     def __init__(self, db_inicial: str, cola_correcciones: queue.Queue, on_close=None):
         self.cola = cola_correcciones
         self.on_close = on_close
+        self._cola_ui = queue.Queue()
 
         self.root = tk.Tk()
         self.root.overrideredirect(True)
@@ -23,7 +24,6 @@ class Interfaz:
         self.frame.bind("<Button-1>", self._iniciar_arrastre)
         self.frame.bind("<B1-Motion>", self._arrastrar)
 
-        # Indicador de estado
         self.canvas = tk.Canvas(self.frame, width=14, height=14, bg="#18181b", highlightthickness=0)
         self.canvas.place(x=14, y=16)
         self.punto = self.canvas.create_oval(2, 2, 12, 12, fill="#71717a", outline="")
@@ -37,12 +37,10 @@ class Interfaz:
         btn_cerrar.place(x=self.ancho - 24, y=10)
         btn_cerrar.bind("<Button-1>", lambda e: self.cerrar())
 
-        # Base de datos activa
         self.lbl_bd = tk.Label(self.frame, text=f"PostgreSQL · {db_inicial}", fg="#a1a1aa",
                                bg="#18181b", font=("Segoe UI", 8))
         self.lbl_bd.place(x=34, y=33)
 
-        # Última orden y respuesta
         self.lbl_orden = tk.Label(self.frame, text="Di 'asistente' seguido de tu orden",
                                   fg="#38bdf8", bg="#18181b", font=("Segoe UI", 8),
                                   wraplength=self.ancho - 28, justify="left", anchor="w")
@@ -53,13 +51,11 @@ class Interfaz:
                                       justify="left", anchor="nw")
         self.lbl_respuesta.place(x=14, y=95, width=self.ancho - 28, height=52)
 
-        # Botón Corregir
         self.btn_corregir = tk.Label(self.frame, text="✎ Corregir última orden", fg="#71717a",
                                      bg="#18181b", font=("Segoe UI", 8), cursor="hand2")
         self.btn_corregir.place(x=14, y=160)
         self.btn_corregir.bind("<Button-1>", lambda e: self._mostrar_correccion())
 
-        # Campo de corrección (oculto por defecto)
         self.entrada = tk.Entry(self.frame, bg="#27272a", fg="#f4f4f5", insertbackground="#f4f4f5",
                                 relief="flat", font=("Segoe UI", 9))
         self.entrada.bind("<Return>", lambda e: self._enviar_correccion())
@@ -74,6 +70,21 @@ class Interfaz:
         self.btn_cancelar.bind("<Button-1>", lambda e: self._ocultar_correccion())
 
         self.ultima_orden = ""
+
+    # --- comunicación segura entre hilos ---
+
+    def enviar_a_ui(self, funcion, *args):
+        """Ejecuta una función en el hilo de Tkinter. Se puede llamar desde cualquier hilo."""
+        self._cola_ui.put((funcion, args))
+
+    def _procesar_cola_ui(self):
+        try:
+            while True:
+                funcion, args = self._cola_ui.get_nowait()
+                funcion(*args)
+        except queue.Empty:
+            pass
+        self.root.after(50, self._procesar_cola_ui)
 
     # --- posición y arrastre ---
 
@@ -91,28 +102,21 @@ class Interfaz:
         y = self.root.winfo_y() + (event.y - self._y)
         self.root.geometry(f"+{x}+{y}")
 
-    # --- métodos llamados desde otros hilos (siempre por after) ---
-
-    def actualizar_estado(self, estado: str, color: str):
-        self.root.after(0, lambda: self._render_estado(estado, color))
+    # --- funciones que se ejecutan en el hilo de Tkinter ---
 
     def actualizar_bd(self, nombre_db: str):
-        self.root.after(0, lambda: self.lbl_bd.config(text=f"PostgreSQL · {nombre_db}"))
+        self.lbl_bd.config(text=f"PostgreSQL · {nombre_db}")
 
     def mostrar_orden(self, orden: str):
-        def _render():
-            self.ultima_orden = orden
-            self.lbl_orden.config(text=f"Tú: {orden}")
-            self.lbl_respuesta.config(text="")
-            self._render_estado("Procesando...", "#eab308")
-        self.root.after(0, _render)
+        self.ultima_orden = orden
+        self.lbl_orden.config(text=f"Tú: {orden}")
+        self.lbl_respuesta.config(text="")
+        self._render_estado("Procesando...", "#eab308")
 
     def mostrar_respuesta(self, texto: str):
-        def _render():
-            corto = texto if len(texto) <= 200 else texto[:197] + "..."
-            self.lbl_respuesta.config(text=corto)
-            self._render_estado("En espera", "#71717a")
-        self.root.after(0, _render)
+        corto = texto if len(texto) <= 200 else texto[:197] + "..."
+        self.lbl_respuesta.config(text=corto)
+        self._render_estado("En espera", "#71717a")
 
     # --- corrección de la última orden ---
 
@@ -151,4 +155,5 @@ class Interfaz:
 
     def iniciar(self):
         self._render_estado("Escuchando", "#22c55e")
+        self._procesar_cola_ui()
         self.root.mainloop()

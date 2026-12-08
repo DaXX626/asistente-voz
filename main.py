@@ -13,12 +13,10 @@ from voz import MotorVoz
 from oido import capturar_frase, transcribir
 from contexto import ventana_activa
 from interfaz import Interfaz
-import sys
-from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 cola_ordenes = queue.Queue()
 ejecutando = True
+asistente_hablando = threading.Event()
 
 
 def detener():
@@ -27,12 +25,17 @@ def detener():
 
 
 def bucle_voz():
-    """Escucha el micrófono y pone en la cola las órdenes que empiezan con la palabra clave."""
+    """Escucha el micrófono y encola las órdenes. Se pausa mientras el asistente habla."""
     en_conversacion_hasta = 0.0
     while ejecutando:
-        texto = transcribir(capturar_frase()).lower().strip()
-        if not texto:
+        if asistente_hablando.is_set():
+            time.sleep(0.2)
             continue
+
+        texto = transcribir(capturar_frase()).lower().strip()
+        if not texto or asistente_hablando.is_set():
+            continue
+        print(f"[oído] {texto}")
 
         if PALABRA in texto:
             orden = texto.split(PALABRA, 1)[1].strip(" ,.")
@@ -49,34 +52,43 @@ def bucle_voz():
         en_conversacion_hasta = time.time() + VENTANA_CONV
 
 
+def hablar(voz, texto):
+    """Habla marcando que el asistente está ocupado, para que no se escuche a sí mismo."""
+    asistente_hablando.set()
+    try:
+        voz.hablar(texto)
+    finally:
+        time.sleep(0.5)  # deja que termine el eco antes de volver a escuchar
+        asistente_hablando.clear()
+
+
 def bucle_ordenes(ui, voz, cerebro, db):
-    """Procesa las órdenes de la cola: las manda a Gemini y responde por voz."""
+    """Procesa las órdenes encoladas: las envía a Gemini y responde."""
     while ejecutando:
         orden = cola_ordenes.get()
+        print(f"[orden] {orden}")
 
         if orden == "__saludo__":
-            voz.hablar("¿Dime?")
+            hablar(voz, "¿Dime?")
             continue
 
         if "apagar asistente" in orden or orden in ("salir", "adiós", "adios"):
-            voz.hablar("Apagando sistema.")
-            ui.root.after(0, ui.cerrar)
+            hablar(voz, "Apagando sistema.")
+            ui.enviar_a_ui(ui.cerrar)
             break
 
-        ui.mostrar_orden(orden)
+        ui.enviar_a_ui(ui.mostrar_orden, orden)
         try:
-            contexto = {
-                "ventana": ventana_activa(),
-                "bd": db.db_actual,
-            }
+            contexto = {"ventana": ventana_activa(), "bd": db.db_actual}
             respuesta = cerebro.responder(orden, contexto)
-            ui.mostrar_respuesta(respuesta)
-            voz.hablar(respuesta)
+            print(f"[respuesta] {respuesta}")
+            ui.enviar_a_ui(ui.mostrar_respuesta, respuesta)
+            hablar(voz, respuesta)
         except Exception as e:
-            print(f"Error: {e}")
+            print(f"[error] {e}")
             mensaje = "No pude completar esa acción."
-            ui.mostrar_respuesta(mensaje)
-            voz.hablar(mensaje)
+            ui.enviar_a_ui(ui.mostrar_respuesta, mensaje)
+            hablar(voz, mensaje)
 
 
 if __name__ == "__main__":

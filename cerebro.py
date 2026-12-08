@@ -15,7 +15,10 @@ INSTRUCCIONES = (
 class Cerebro:
     def __init__(self, herramientas: list):
         self.herramientas = herramientas
-        self.cliente = genai.Client(api_key=GEMINI_API_KEY)
+        self.cliente = genai.Client(
+            api_key=GEMINI_API_KEY,
+            http_options=types.HttpOptions(timeout=20000),  # milisegundos
+        )
         self._crear_chat()
 
     def _crear_chat(self):
